@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b2b">
+  <title>Five Hundred — Card Table</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --felt: #123b35;
+      --felt-deep: #0c2e2a;
+      --ink: #f5f2e9;
+      --muted: #a9bbb0;
+      --gold: #e8c77d;
+      --line: rgba(232, 241, 231, .13);
+      --panel: rgba(255,255,255,.055);
+      --red: #b94a48;
+      --card-width: clamp(56px, 8vw, 82px);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 50% 34%, rgba(35,91,73,.72), transparent 58%),
+        linear-gradient(135deg, #102d2b, #0b2223 76%);
+    }
+    button, select { font: inherit; }
+    .app { max-width: 1240px; margin: auto; padding: 26px clamp(16px, 3vw, 38px) 40px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand-mark {
+      display: grid; place-items: center; width: 43px; height: 43px;
+      color: var(--gold); border: 1px solid rgba(232,199,125,.42); border-radius: 13px;
+      font-family: Georgia, serif; font-size: 24px;
+    }
+    h1 { margin: 0; font: 600 21px Georgia, serif; letter-spacing: .03em; }
+    .subtitle { margin-top: 4px; color: var(--muted); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
+    .header-note { color: var(--muted); font-size: 13px; }
+    .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 18px 0; }
+    .field { display: grid; gap: 6px; }
+    .field label { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+    select {
+      min-width: 145px; padding: 9px 30px 9px 11px; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 8px; background: #193a36;
+    }
+    option { background: #193a36; }
+    button {
+      color: var(--ink); cursor: pointer; border: 1px solid var(--line);
+      border-radius: 8px; background: var(--panel); transition: .16s ease;
+    }
+    button:hover:not(:disabled) { border-color: rgba(232,199,125,.7); transform: translateY(-1px); }
+    button:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    button:disabled { cursor: default; opacity: .43; }
+    .primary {
+      min-height: 39px; padding: 0 16px; color: #172a25; border-color: var(--gold);
+      background: var(--gold); font-weight: 700;
+    }
+    .quiet-button { padding: 9px 12px; color: var(--muted); }
+    .scores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 2px 0 15px; }
+    .score-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      min-height: 67px; padding: 12px 14px; background: var(--panel);
+      border: 1px solid var(--line); border-radius: 11px;
+    }
+    .score-card.active { border-color: rgba(232,199,125,.68); background: rgba(232,199,125,.08); }
+    .score-card.winner { box-shadow: inset 0 0 0 1px var(--gold); }
+    .player-name { font-weight: 650; font-size: 13px; }
+    .player-meta { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .score-value { color: var(--gold); font: 600 23px Georgia, serif; }
+    .table {
+      min-height: 292px; position: relative; overflow: hidden; display: grid;
+      grid-template-columns: 1fr minmax(240px, 1.4fr) 1fr; grid-template-rows: 74px 1fr 74px;
+      align-items: center; gap: 12px; padding: 22px;
+      border: 1px solid rgba(236,238,218,.12); border-radius: 21px;
+      background:
+        radial-gradient(ellipse at center, rgba(48,105,78,.56), transparent 72%),
+        linear-gradient(145deg, rgba(18,60,48,.85), rgba(11,42,38,.85));
+      box-shadow: inset 0 0 50px rgba(0,0,0,.13), 0 12px 35px rgba(0,0,0,.12);
+    }
+    .table::before { content: ""; position: absolute; inset: 12px; border: 1px solid rgba(232,241,231,.045); border-radius: 15px; pointer-events: none; }
+    .center-panel { grid-column: 2; grid-row: 2; z-index: 1; text-align: center; }
+    .status { min-height: 24px; color: var(--gold); font-size: 14px; font-weight: 650; }
+    .hint { margin: 7px auto 13px; max-width: 360px; min-height: 17px; color: var(--muted); font-size: 12px; }
+    .trick {
+      min-height: 132px; display: flex; justify-content: center; align-items: center;
+      flex-wrap: wrap; gap: 8px; padding: 5px;
+    }
+    .played { display: grid; justify-items: center; gap: 5px; font-size: 10px; color: var(--muted); }
+    .seat {
+      z-index: 1; justify-self: center; min-width: 92px; padding: 9px 12px;
+      text-align: center; border: 1px solid transparent; border-radius: 10px;
+    }
+    .seat.active { border-color: rgba(232,199,125,.45); background: rgba(232,199,125,.08); }
+    .seat-top { grid-column: 2; grid-row: 1; align-self: center; }
+    .seat-left { grid-column: 1; grid-row: 2; }
+    .seat-right { grid-column: 3; grid-row: 2; }
+    .seat-bottom { grid-column: 2; grid-row: 3; align-self: center; }
+    .seat-icon { font-size: 20px; }
+    .seat-name { margin-top: 3px; font-size: 12px; font-weight: 650; }
+    .seat-count { margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .kitty-note { margin-top: 3px; color: var(--gold); font-size: 10px; }
+    .card {
+      width: var(--card-width); height: calc(var(--card-width) * 1.39);
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 7px 8px; color: #1b2926; border: 1px solid #e8e4d8;
+      border-radius: 8px; background: linear-gradient(145deg,#fffefa,#f0ede4);
+      box-shadow: 0 4px 9px rgba(0,0,0,.2); font: 700 17px Georgia, serif;
+    }
+    .card.red { color: var(--red); }
+    .card .corner-bottom { align-self: end; transform: rotate(180deg); }
+    .card .pip { align-self: center; font-size: 24px; }
+    .card.joker-card {
+      align-items: center; color: #493478;
+      background: repeating-linear-gradient(135deg, #fffefa, #fffefa 8px, #f1eafa 8px, #f1eafa 16px);
+    }
+    .joker-label { font: 800 8px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .12em; }
+    .joker-face { align-self: center; font: 28px/1 ui-sans-serif, system-ui, sans-serif; }
+    .joker-caption { color: #a63d63; font: 700 7px/1 ui-sans-serif, system-ui, sans-serif; letter-spacing: .1em; }
+    button.card { padding: 7px 8px; }
+    button.card.playable:hover { transform: translateY(-9px); border-color: var(--gold); }
+    button.card.selected { transform: translateY(-9px); outline: 2px solid var(--gold); }
+    button.card.illegal { opacity: .35; }
+    .table-card { width: clamp(50px, 6vw, 66px); height: calc(clamp(50px, 6vw, 66px) * 1.39); padding: 5px; font-size: 14px; }
+    .table-card .pip { font-size: 20px; }
+    .actions { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 9px; margin: 15px 0 7px; }
+    .actions button { min-height: 38px; padding: 0 14px; }
+    .bid-select { min-width: 205px; }
+    .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 23px 0 9px; }
+    h2 { margin: 0; font: 600 16px Georgia, serif; }
+    .section-detail { color: var(--muted); font-size: 11px; }
+    .hand { min-height: 143px; display: flex; align-items: flex-end; justify-content: center; gap: clamp(2px, .7vw, 9px); padding: 10px 4px 12px; }
+    .hand .card { flex: 0 1 var(--card-width); min-width: 0; }
+    .empty-hand { align-self: center; color: var(--muted); font-size: 13px; }
+    .rules {
+      margin-top: 20px; padding: 14px 16px; color: var(--muted);
+      border: 1px solid var(--line); border-radius: 10px; background: rgba(0,0,0,.08);
+      font-size: 11px; line-height: 1.6;
+    }
+    .rules strong { color: var(--ink); }
+    @media (max-width: 700px) {
+      .app { padding-top: 18px; }
+      .header-note { display: none; }
+      .scores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .table { min-height: 266px; grid-template-columns: 62px minmax(0,1fr) 62px; padding: 15px 8px; }
+      .seat { min-width: 58px; padding: 7px 2px; }
+      .seat-name { font-size: 10px; }
+      .center-panel { grid-column: 2; }
+      .seat-left { grid-column: 1; }
+      .seat-right { grid-column: 3; }
+      .seat-top, .seat-bottom { grid-column: 2; }
+      .hint { font-size: 11px; }
+      .hand { justify-content: flex-start; overflow-x: auto; padding-left: 5px; padding-right: 5px; }
+      .hand .card { flex: 0 0 var(--card-width); }
+    }
+    @media (max-width: 420px) {
+      .brand-mark { width: 37px; height: 37px; }
+      h1 { font-size: 18px; }
+      .toolbar { gap: 8px; }
+      select { min-width: 128px; }
+      .table { grid-template-columns: 52px minmax(0,1fr) 52px; }
+      .seat-icon { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">♠</div>
+        <div>
+          <h1>Five Hundred</h1>
+          <div class="subtitle">A classic trick-taking game</div>
+        </div>
+      </div>
+      <div class="header-note">Bid boldly. Play thoughtfully.</div>
+    </header>
+
+    <section class="toolbar" aria-label="Game settings">
+      <div class="field">
+        <label for="opponents">Computer players</label>
+        <select id="opponents">
+          <option value="1">1 opponent</option>
+          <option value="2">2 opponents</option>
+          <option value="3" selected>3 opponents</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="difficulty">Difficulty</label>
+        <select id="difficulty">
+          <option value="easy">Easy</option>
+          <option value="medium" selected>Medium</option>
+          <option value="hard">Hard</option>
+        </select>
+      </div>
+      <button class="primary" id="new-game">New game</button>
+    </section>
+
+    <section class="scores" id="scores" aria-label="Scores"></section>
+
+    <section class="table" aria-label="Card table">
+      <div class="seat seat-top" id="seat-top"></div>
+      <div class="seat seat-left" id="seat-left"></div>
+      <div class="center-panel">
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="hint" id="hint"></div>
+        <div class="trick" id="trick" aria-label="Current trick"></div>
+      </div>
+      <div class="seat seat-right" id="seat-right"></div>
+      <div class="seat seat-bottom" id="seat-bottom"></div>
+    </section>
+
+    <section class="actions" id="actions" aria-label="Game actions"></section>
+
+    <div class="section-heading">
+      <h2 id="hand-title">Your hand</h2>
+      <div class="section-detail" id="hand-detail"></div>
+    </div>
+    <section class="hand" id="hand" aria-label="Your cards"></section>
+
+    <aside class="rules">
+      <strong>How to play:</strong> Bid 6–10 tricks in a suit or no-trump, or pass. The winning bidder
+      takes the kitty and discards the same number of cards. Follow the suit led when possible;
+      trump beats other suits. The Joker is the highest card; Jacks of the trump suit and its same-colour partner are the next-highest trumps.
+      Make your contract to score its value; otherwise lose that many points. Other players score 10 points
+      per trick. First to 500 points wins. This table uses individual scoring for 2–4 players.
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+      const SUITS = ["clubs", "diamonds", "hearts", "spades"];
+      const SUIT_GLYPHS = { clubs: "♣", diamonds: "♦", hearts: "♥", spades: "♠" };
+      const SUIT_NAMES = { clubs: "Clubs", diamonds: "Diamonds", hearts: "Hearts", spades: "Spades" };
+      const BID_SUITS = [...SUITS, "nt"];
+      const BID_NAMES = { ...SUIT_NAMES, nt: "No-trump" };
+      const RANKS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
+      const RANK_NAMES = { 11: "J", 12: "Q", 13: "K", 14: "A" };
+      const $ = (id) => document.getElementById(id);
+      let state;
+      let selectedDiscards = new Set();
+      let aiTimer;
+
+      function cardName(card) {
+        if (card.joker) return "Joker";
+        return `${RANK_NAMES[card.rank] || card.rank}${SUIT_GLYPHS[card.suit]}`;
+      }
+
+      function createDeck() {
+        const deck = [];
+        for (const suit of SUITS) {
+          for (const rank of RANKS) deck.push({ id: `${rank}-${suit}`, rank, suit });
+        }
+        deck.push({ id: "joker", rank: 0, suit: null, joker: true });
+        return deck;
+      }
+
+      function shuffle(deck) {
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [deck[i], deck[j]] = [deck[j], deck[i]];
+        }
+        return deck;
+      }
+
+      function newGame() {
+        clearTimeout(aiTimer);
+        const count = Number($("opponents").value) + 1;
+        const difficulty = $("difficulty").value;
+        state = {
+          count, difficulty,
+          players: Array.from({ length: count }, (_, i) => ({
+            name: i === 0 ? "You" : `Computer ${i}`,
+            hand: [], score: 0, tricks: 0, bid: null
+          })),
+          dealer: Math.floor(Math.random() * count),
+          round: 0,
+          phase: "ready",
+          auction: null,
+          contract: null,
+          trick: [],
+          leader: 0,
+          turn: 0,
+          kitty: [],
+          message: "Ready when you are.",
+          gameOver: false
+        };
+        startRound();
+      }
+
+      function startRound() {
+        clearTimeout(aiTimer);
+        state.round++;
+        state.dealer = (state.dealer + 1) % state.count;
+        state.players.forEach(p => { p.hand = []; p.tricks = 0; p.bid = null; });
+        const deck = shuffle(createDeck());
+        const handSize = 10;
+        for (let i = 0; i < handSize; i++) {
+          for (let offset = 1; offset <= state.count; offset++) {
+            state.players[(state.dealer + offset) % state.count].hand.push(deck.pop());
+          }
+        }
+        state.kitty = deck;
+        state.players.forEach(p => p.hand.sort(sortCards));
+        state.auction = { highBid: null, highPlayer: null, passes: 0, turn: (state.dealer + 1) % state.count };
+        state.phase = "bidding";
+        state.gameOver = false;
+        state.message = `Round ${state.round} · bidding`;
+        selectedDiscards.clear();
+        render();
+        scheduleAI();
+      }
+
+      function sortCards(a, b) {
+        const suitOrder = SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit);
+        return suitOrder || (a.rank || 99) - (b.rank || 99);
+      }
+
+      function bidValue(bid) {
+        return (bid.level - 6) * 100 + (bid.suit === "nt" ? 60 : 40);
+      }
+
+      function bidIsHigher(a, b) {
+        if (!b) return true;
+        if (a.level !== b.level) return a.level > b.level;
+        return BID_SUITS.indexOf(a.suit) > BID_SUITS.indexOf(b.suit);
+      }
+
+      function legalBids() {
+        const out = [];
+        for (let level = 6; level <= 10; level++) {
+          for (const suit of BID_SUITS) {
+            const bid = { level, suit };
+            if (bidIsHigher(bid, state.auction.highBid)) out.push(bid);
+          }
+        }
+        return out;
+      }
+
+      function formatBid(bid) {
+        return `${bid.level} ${BID_NAMES[bid.suit]}`;
+      }
+
+      function takeBid(playerIndex, bid) {
+        const auction = state.auction;
+        if (bid) {
+          auction.highBid = bid;
+          auction.highPlayer = playerIndex;
+          auction.passes = 0;
+          state.players[playerIndex].bid = bid;
+        } else {
+          auction.passes++;
+        }
+        if ((auction.highBid && auction.passes >= state.count - 1) || (!auction.highBid && auction.passes >= state.count)) {
+          finishAuction();
+          return;
+        }
+        auction.turn = (auction.turn + 1) % state.count;
+        state.message = bid ? `${state.players[playerIndex].name} bids ${formatBid(bid)}.` : `${state.players[playerIndex].name} passes.`;
+        render();
+        scheduleAI();
+      }
+
+      function finishAuction() {
+        const auction = state.auction;
+        if (!auction.highBid) {
+          state.message = "Everyone passed — redealing.";
+          render();
+          aiTimer = setTimeout(startRound, 1100);
+          return;
+        }
+        state.contract = { ...auction.highBid, player: auction.highPlayer };
+        const player = state.players[auction.highPlayer];
+        player.hand.push(...state.kitty);
+        player.hand.sort(sortCards);
+        state.phase = "discard";
+        state.message = `${player.name} wins the bid: ${formatBid(state.contract)}.`;
+        selectedDiscards.clear();
+        render();
+        scheduleAI();
+      }
+
+      function cardSuitForTrump(card, trump) {
+        if (card.joker) return trump === "nt" ? null : trump;
+        if (trump !== "nt" && card.rank === 11) {
+          if (card.suit === trump) return trump;
+          const sameColourPartner = (["clubs", "spades"].includes(card.suit) && ["clubs", "spades"].includes(trump))
+            || (["diamonds", "hearts"].includes(card.suit) && ["diamonds", "hearts"].includes(trump));
+          if (sameColourPartner) return trump;
+        }
+        return card.suit;
+      }
+
+      function strength(card, trump, leadSuit) {
+        if (card.joker) return 2000;
+        const effectiveSuit = cardSuitForTrump(card, trump);
+        const rightBower = trump !== "nt" && card.suit === trump && card.rank === 11;
+        const leftBower = trump !== "nt" && card.rank === 11 && effectiveSuit === trump && card.suit !== trump;
+        if (rightBower) return 1900;
+        if (leftBower) return 1800;
+        if (trump !== "nt" && effectiveSuit === trump) return 1500 + card.rank;
+        if (effectiveSuit === leadSuit) return 1000 + card.rank;
+        return card.rank;
+      }
+
+      function legalCards(playerIndex) {
+        const hand = state.players[playerIndex].hand;
+        if (!state.trick.length) return hand.slice();
+        const leadCard = state.trick[0].card;
+        const leadSuit = cardSuitForTrump(leadCard, state.contract.suit);
+        if (!leadSuit) return hand.slice();
+        const followers = hand.filter(card => cardSuitForTrump(card, state.contract.suit) === leadSuit);
+        return followers.length ? followers : hand.slice();
+      }
+
+      function bidHeuristic(hand, bid) {
+        const trump = bid.suit;
+        let score = 0;
+        if (trump === "nt") {
+          for (const card of hand) {
+            if (card.joker) score += 2.8;
+            else if ([14, 13].includes(card.rank)) score += card.rank === 14 ? 1.05 : .6;
+          }
+        } else {
+          let trumps = 0;
+          for (const card of hand) {
+            if (card.joker) { score += 2.6; trumps++; }
+            else if (cardSuitForTrump(card, trump) === trump) {
+              trumps++;
+              score += card.rank === 11 && card.suit === trump ? 2.5
+                : card.rank === 11 ? 2 : card.rank === 14 ? 1.6
+                  : card.rank === 13 ? .85 : card.rank === 12 ? .35 : 0;
+            } else if (card.rank === 14) score += .65;
+          }
+          score += Math.max(0, trumps - 2) * .32;
+        }
+        return score;
+      }
+
+      function chooseAIBid(playerIndex) {
+        const player = state.players[playerIndex];
+        const difficulty = state.difficulty;
+        const margin = difficulty === "hard" ? .2 : difficulty === "medium" ? .8 : 1.55;
+        const bids = legalBids();
+        let best = null;
+        for (const bid of bids) {
+          const estimate = bidHeuristic(player.hand, bid);
+          const target = bid.level - 5.2;
+          if (estimate >= target + margin && (!best || bidIsHigher(best, bid))) best = bid;
+        }
+        if (difficulty === "easy" && Math.random() < .08) best = null;
+        return best;
+      }
+
+      function discardValue(card, trump) {
+        if (card.joker) return 100;
+        if (trump !== "nt" && cardSuitForTrump(card, trump) === trump) {
+          if (card.rank === 11 && card.suit === trump) return 90;
+          if (card.rank === 11) return 80;
+          return 30 + card.rank;
+        }
+        return card.rank + (card.rank === 14 ? 8 : card.rank === 13 ? 4 : 0);
+      }
+
+      function chooseAIDiscards(player) {
+        const quantity = state.kitty.length;
+        return player.hand.slice().sort((a, b) => discardValue(a, state.contract.suit) - discardValue(b, state.contract.suit)).slice(0, quantity);
+      }
+
+      function completeDiscard(cards) {
+        const player = state.players[state.contract.player];
+        const ids = new Set(cards.map(card => card.id));
+        player.hand = player.hand.filter(card => !ids.has(card.id));
+        state.kitty = [];
+        state.leader = state.contract.player;
+        state.turn = state.leader;
+        state.trick = [];
+        state.phase = "play";
+        state.message = `${player.name} leads.`;
+        selectedDiscards.clear();
+        render();
+        scheduleAI();
+      }
+
+      function chooseAICard(playerIndex) {
+        const choices = legalCards(playerIndex);
+        if (state.difficulty === "easy") return choices[0];
+        const trump = state.contract.suit;
+        const leadSuit = state.trick.length ? cardSuitForTrump(state.trick[0].card, trump) : null;
+        const ranked = choices.slice().sort((a, b) => strength(a, trump, leadSuit) - strength(b, trump, leadSuit));
+        if (!state.trick.length) {
+          if (state.difficulty === "hard") {
+            const suitCounts = {};
+            for (const card of state.players[playerIndex].hand) {
+              const suit = cardSuitForTrump(card, trump);
+              if (suit) suitCounts[suit] = (suitCounts[suit] || 0) + 1;
+            }
+            return choices.slice().sort((a, b) =>
+              ((suitCounts[cardSuitForTrump(b, trump)] || 0) - (suitCounts[cardSuitForTrump(a, trump)] || 0))
+              || (strength(b, trump, null) - strength(a, trump, null)))[0];
+          }
+          return ranked[Math.floor(ranked.length * .72)];
+        }
+        const currentWinner = currentTrickWinner();
+        const winningSeat = state.trick[currentWinner].seat;
+        const canWin = state.contract.player === playerIndex
+          ? winningSeat !== playerIndex
+          : winningSeat !== state.contract.player;
+        if (canWin) {
+          const winnerStrength = strength(state.trick[currentWinner].card, trump, leadSuit);
+          const winning = ranked.filter(card => strength(card, trump, leadSuit) > winnerStrength);
+          if (winning.length) return winning[0];
+        }
+        return ranked[0];
+      }
+
+      function currentTrickWinner() {
+        const leadSuit = cardSuitForTrump(state.trick[0].card, state.contract.suit);
+        let bestIndex = 0;
+        for (let i = 1; i < state.trick.length; i++) {
+          if (strength(state.trick[i].card, state.contract.suit, leadSuit)
+            > strength(state.trick[bestIndex].card, state.contract.suit, leadSuit)) bestIndex = i;
+        }
+        return bestIndex;
+      }
+
+      function playCard(playerIndex, card) {
+        const player = state.players[playerIndex];
+        player.hand = player.hand.filter(item => item.id !== card.id);
+        state.trick.push({ seat: playerIndex, card });
+        if (state.trick.length === state.count) {
+          state.phase = "trick-complete";
+          const winner = state.trick[currentTrickWinner()].seat;
+          state.message = `${state.players[winner].name} takes the trick.`;
+          render();
+          aiTimer = setTimeout(() => resolveTrick(winner), 850);
+          return;
+        }
+        state.turn = (playerIndex + 1) % state.count;
+        state.message = `${player.name} plays ${cardName(card)}.`;
+        render();
+        scheduleAI();
+      }
+
+      function resolveTrick(winner) {
+        state.players[winner].tricks++;
+        if (state.players.every(player => player.hand.length === 0)) {
+          finishRound();
+          return;
+        }
+        state.leader = winner;
+        state.turn = winner;
+        state.trick = [];
+        state.phase = "play";
+        state.message = `${state.players[winner].name} leads the next trick.`;
+        render();
+        scheduleAI();
+      }
+
+      function finishRound() {
+        const bidder = state.players[state.contract.player];
+        const contractMade = bidder.tricks >= state.contract.level;
+        const value = bidValue(state.contract);
+        state.players.forEach((player, index) => {
+          if (index === state.contract.player) player.score += contractMade ? value : -value;
+          else player.score += player.tricks * 10;
+        });
+        state.phase = "round-end";
+        const winners = state.players.filter(player => player.score >= 500);
+        state.gameOver = winners.length > 0;
+        state.message = state.gameOver
+          ? `${winners.map(player => player.name).join(" and ")} win${winners.length === 1 ? "s" : ""} the game!`
+          : `${contractMade ? "Contract made" : "Contract defeated"} — ${bidder.name} ${contractMade ? `scores ${value}` : `loses ${value}`} points.`;
+        render();
+      }
+
+      function scheduleAI() {
+        clearTimeout(aiTimer);
+        if (!state || state.gameOver) return;
+        if (state.phase === "bidding" && state.auction.turn !== 0) {
+          aiTimer = setTimeout(() => takeBid(state.auction.turn, chooseAIBid(state.auction.turn)), 650);
+        } else if (state.phase === "discard" && state.contract.player !== 0) {
+          aiTimer = setTimeout(() => completeDiscard(chooseAIDiscards(state.players[state.contract.player])), 700);
+        } else if (state.phase === "play" && state.turn !== 0) {
+          aiTimer = setTimeout(() => playCard(state.turn, chooseAICard(state.turn)), 620);
+        }
+      }
+
+      function cardMarkup(card, options = {}) {
+        const tag = options.action ? "button" : "div";
+        const attrs = options.action ? `type="button" aria-label="${cardName(card)}" data-card="${card.id}"` : `aria-label="${cardName(card)}"`;
+        if (card.joker) {
+          const classes = ["card", "joker-card", options.small ? "table-card" : "",
+            options.selected ? "selected" : "", options.playable ? "playable" : ""].filter(Boolean).join(" ");
+          return `<${tag} class="${classes}" ${attrs}><span class="joker-label">JOKER</span><span class="joker-face" aria-hidden="true">🃏</span><span class="joker-caption">WILD CARD</span></${tag}>`;
+        }
+        const red = card.suit === "diamonds" || card.suit === "hearts";
+        const label = cardName(card);
+        const rank = RANK_NAMES[card.rank] || card.rank;
+        const suit = SUIT_GLYPHS[card.suit];
+        const classes = ["card", red ? "red" : "", options.small ? "table-card" : "",
+          options.selected ? "selected" : "", options.illegal ? "illegal" : "",
+          options.playable ? "playable" : ""].filter(Boolean).join(" ");
+        return `<${tag} class="${classes}" ${attrs}><span>${rank}${suit}</span><span class="pip">${suit}</span><span class="corner-bottom">${rank}${suit}</span></${tag}>`;
+      }
+
+      function seatPositions() {
+        const positions = ["seat-bottom", "seat-left", "seat-top", "seat-right"];
+        const result = {};
+        for (let i = 0; i < state.count; i++) {
+          const offset = (i - 0 + state.count) % state.count;
+          if (i === 0) result[i] = "seat-bottom";
+          else if (state.count === 2) result[i] = "seat-top";
+          else if (state.count === 3) result[i] = i === 1 ? "seat-left" : "seat-right";
+          else result[i] = positions[i];
+        }
+        return result;
+      }
+
+      function render() {
+        if (!state) return;
+        $("status").textContent = state.message;
+        $("hint").textContent = state.phase === "bidding"
+          ? (state.auction.turn === 0 ? "Choose a bid above the current contract, or pass." : "Computers are considering their bids…")
+          : state.phase === "discard" && state.contract.player === 0
+            ? `Select ${state.kitty.length} card${state.kitty.length === 1 ? "" : "s"} to discard.`
+            : state.phase === "play" && state.turn === 0
+              ? "Your turn — follow suit if you can."
+              : state.phase === "round-end" && !state.gameOver ? "Ready for another hand?" : "";
+        renderScores();
+        renderSeats();
+        renderTrick();
+        renderHand();
+        renderActions();
+      }
+
+      function renderScores() {
+        $("scores").innerHTML = state.players.map((player, i) => {
+          const active = (state.phase === "bidding" && state.auction.turn === i)
+            || (state.phase === "play" && state.turn === i)
+            || (state.phase === "discard" && state.contract.player === i);
+          const bidder = state.contract && state.contract.player === i;
+          return `<div class="score-card ${active ? "active" : ""} ${state.gameOver && player.score >= 500 ? "winner" : ""}">
+            <div><div class="player-name">${player.name}${i === state.dealer ? " · Dealer" : ""}</div>
+            <div class="player-meta">${bidder ? `Bid: ${formatBid(state.contract)}` : state.phase === "play" || state.phase === "round-end" ? `${player.tricks} tricks` : "At the table"}</div></div>
+            <div class="score-value">${player.score}</div>
+          </div>`;
+        }).join("");
+      }
+
+      function renderSeats() {
+        const positions = seatPositions();
+        for (const id of ["seat-top", "seat-left", "seat-right", "seat-bottom"]) $(id).innerHTML = "";
+        state.players.forEach((player, i) => {
+          const position = $(positions[i]);
+          const active = (state.phase === "bidding" && state.auction.turn === i)
+            || (state.phase === "play" && state.turn === i);
+          const bid = state.contract && state.contract.player === i ? `<div class="kitty-note">${formatBid(state.contract)}</div>` : "";
+          position.innerHTML = `<div class="seat-icon" aria-hidden="true">${i === 0 ? "♙" : "♟"}</div>
+            <div class="seat-name">${player.name}</div>
+            <div class="seat-count">${player.hand.length} cards · ${player.tricks} tricks</div>${bid}`;
+          position.classList.toggle("active", active);
+        });
+      }
+
+      function renderTrick() {
+        $("trick").innerHTML = state.trick.map(play => `<div class="played">
+          ${cardMarkup(play.card, { small: true })}<span>${state.players[play.seat].name}</span></div>`).join("");
+      }
+
+      function renderHand() {
+        const player = state.players[0];
+        $("hand-title").textContent = state.phase === "discard" && state.contract.player === 0 ? "Choose discards" : "Your hand";
+        $("hand-detail").textContent = player.hand.length ? `${player.hand.length} cards` : "";
+        if (!player.hand.length) {
+          $("hand").innerHTML = `<div class="empty-hand">${state.phase === "bidding" ? "Your cards are dealt when it's your turn to play." : "No cards in hand."}</div>`;
+          return;
+        }
+        const isDiscard = state.phase === "discard" && state.contract.player === 0;
+        const isPlay = state.phase === "play" && state.turn === 0;
+        const legal = isPlay ? new Set(legalCards(0).map(card => card.id)) : null;
+        $("hand").innerHTML = player.hand.map(card => {
+          const selected = selectedDiscards.has(card.id);
+          const clickable = isDiscard || (isPlay && legal.has(card.id));
+          const illegal = isPlay && !legal.has(card.id);
+          return cardMarkup(card, {
+            action: clickable, selected, illegal, playable: clickable && !selected
+          });
+        }).join("");
+        $("hand").querySelectorAll("button[data-card]").forEach(button => {
+          button.addEventListener("click", () => onHandCard(button.dataset.card));
+        });
+      }
+
+      function renderActions() {
+        const actions = $("actions");
+        actions.innerHTML = "";
+        if (state.phase === "bidding" && state.auction.turn === 0) {
+          const select = document.createElement("select");
+          select.className = "bid-select";
+          select.setAttribute("aria-label", "Choose your bid");
+          select.innerHTML = `<option value="">Choose a bid…</option>` + legalBids().map((bid, i) =>
+            `<option value="${i}">${formatBid(bid)} · ${bidValue(bid)} pts</option>`).join("");
+          const bidButton = document.createElement("button");
+          bidButton.className = "primary";
+          bidButton.textContent = "Place bid";
+          bidButton.disabled = true;
+          select.addEventListener("change", () => { bidButton.disabled = select.value === ""; });
+          bidButton.addEventListener("click", () => {
+            if (select.value !== "") takeBid(0, legalBids()[Number(select.value)]);
+          });
+          const pass = document.createElement("button");
+          pass.className = "quiet-button";
+          pass.textContent = "Pass";
+          pass.addEventListener("click", () => takeBid(0, null));
+          actions.append(select, bidButton, pass);
+        } else if (state.phase === "discard" && state.contract.player === 0) {
+          const confirm = document.createElement("button");
+          confirm.className = "primary";
+          confirm.textContent = `Discard ${selectedDiscards.size}/${state.kitty.length}`;
+          confirm.disabled = selectedDiscards.size !== state.kitty.length;
+          confirm.addEventListener("click", () => completeDiscard(state.players[0].hand.filter(card => selectedDiscards.has(card.id))));
+          actions.append(confirm);
+        } else if (state.phase === "round-end") {
+          const next = document.createElement("button");
+          next.className = "primary";
+          next.textContent = state.gameOver ? "Play again" : "Next hand";
+          next.addEventListener("click", () => state.gameOver ? newGame() : startRound());
+          actions.append(next);
+        }
+      }
+
+      function onHandCard(id) {
+        const card = state.players[0].hand.find(item => item.id === id);
+        if (!card) return;
+        if (state.phase === "discard" && state.contract.player === 0) {
+          if (selectedDiscards.has(id)) selectedDiscards.delete(id);
+          else if (selectedDiscards.size < state.kitty.length) selectedDiscards.add(id);
+          render();
+        } else if (state.phase === "play" && state.turn === 0 && legalCards(0).some(item => item.id === id)) {
+          playCard(0, card);
+        }
+      }
+
+      $("new-game").addEventListener("click", newGame);
+      newGame();
+    })();
+  </script>
+</body>
+</html>
